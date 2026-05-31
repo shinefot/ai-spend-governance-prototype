@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AI Spend &amp; ROI Governance — Prototype</title>
+<style>
+  :root{
+    --paper:#f4efe6; --card:#fbf8f2; --ink:#241f1a; --muted:#8a7f70;
+    --line:#e2d9c9; --moss:#3f6b4f; --amber:#c98a2b; --rust:#a8472e;
+    --ink-soft:#5c5347;
+    --font-serif: Georgia, 'Times New Roman', Times, serif;
+    --font-sans: Arial, 'Helvetica Neue', Helvetica, sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    background:var(--paper); color:var(--ink);
+    font-family:var(--font-sans);
+    -webkit-font-smoothing:antialiased; line-height:1.5;
+  }
+  .display{font-family:var(--font-serif);}
+  .mono{font-variant-numeric:tabular-nums;}
+
+  .wrap{max-width:1040px;margin:0 auto;padding:32px 24px;}
+
+  /* Header */
+  header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;
+    gap:16px;border-bottom:1px solid var(--line);padding-bottom:24px;}
+  .eyebrow{display:flex;align-items:center;gap:6px;color:var(--muted);
+    font-size:11px;letter-spacing:.18em;text-transform:uppercase;margin-bottom:8px;}
+  h1{font-size:46px;font-weight:700;line-height:1;letter-spacing:-.01em;}
+  @media(max-width:520px){h1{font-size:33px;}}
+  .sim-badge{display:flex;align-items:center;gap:8px;border:1px solid var(--line);
+    background:var(--card);border-radius:999px;padding:7px 14px;font-size:12px;color:var(--ink-soft);}
+
+  /* Tooltip system (used everywhere) */
+  .has-tip{position:relative;display:inline-flex;align-items:center;}
+  .i-icon{color:var(--muted);cursor:help;flex-shrink:0;transition:color .15s;}
+  .has-tip:hover .i-icon{color:var(--ink);}
+  .tip{
+    position:absolute;z-index:60;top:calc(100% + 10px);left:0;
+    width:min(270px,80vw);background:var(--ink);color:var(--paper);
+    font-family:var(--font-sans);font-size:12px;font-weight:400;line-height:1.55;
+    padding:11px 13px;border-radius:8px;text-align:left;
+    box-shadow:0 10px 30px rgba(36,31,26,.22);
+    opacity:0;visibility:hidden;transform:translateY(4px);
+    transition:opacity .16s ease, transform .16s ease;pointer-events:none;
+  }
+  .tip::before{content:"";position:absolute;bottom:100%;left:16px;
+    border:6px solid transparent;border-bottom-color:var(--ink);}
+  .has-tip:hover > .tip{opacity:1;visibility:visible;transform:translateY(0);}
+
+  /* KPI strip */
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:24px;}
+  @media(max-width:760px){.kpis{grid-template-columns:repeat(2,1fr);}}
+  .kpi{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:16px;
+    position:relative;cursor:help;animation:rise .5s cubic-bezier(.2,.7,.2,1) both;}
+  .kpi:hover{z-index:60;border-color:var(--muted);}
+  .kpi .tip{top:calc(100% + 8px);}
+  .kpi-top{display:flex;align-items:center;justify-content:space-between;color:var(--muted);gap:6px;}
+  .kpi-label{font-size:11px;letter-spacing:.05em;text-transform:uppercase;}
+  .kpi-icons{display:flex;align-items:center;gap:6px;}
+  .kpi-val{font-size:30px;font-weight:700;margin-top:8px;}
+  .kpi-sub{font-size:12px;color:var(--muted);margin-top:2px;}
+  .warn .kpi-val{color:var(--rust);}
+
+  /* Tabs */
+  nav.tabs{display:flex;gap:4px;margin-top:32px;border-bottom:1px solid var(--line);}
+  .tab{position:relative;background:none;border:none;cursor:pointer;
+    padding:10px 16px;font-size:14px;color:var(--muted);font-family:inherit;transition:color .2s;}
+  .tab:hover{color:var(--ink-soft);}
+  .tab.active{color:var(--ink);}
+  .tab.active::after{content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:2px;background:var(--rust);}
+
+  /* Panels */
+  .panel{display:none;margin-top:24px;animation:rise .5s cubic-bezier(.2,.7,.2,1) both;}
+  .panel.active{display:block;}
+  .grid5{display:grid;grid-template-columns:repeat(5,1fr);gap:16px;}
+  @media(max-width:880px){.grid5{grid-template-columns:1fr;}}
+  .col3{grid-column:span 3;} .col2{grid-column:span 2;}
+  @media(max-width:880px){.col3,.col2{grid-column:span 1;}}
+
+  .card{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:20px;}
+  .card+.card{margin-top:16px;}
+  .card-title{display:flex;align-items:center;gap:8px;margin-bottom:14px;}
+  .plane-tag{font-size:9px;text-transform:uppercase;letter-spacing:.08em;
+    padding:2px 6px;border-radius:4px;opacity:.85;}
+  .plane-DATA{color:var(--ink);border:1px solid var(--ink);}
+  .plane-ANALYSIS{color:var(--amber);border:1px solid var(--amber);}
+  .plane-DECISION{color:var(--moss);border:1px solid var(--moss);}
+  .card-title h2{font-size:18px;font-weight:700;}
+  .intro{font-size:13px;color:var(--ink-soft);line-height:1.6;margin:-4px 0 16px;}
+  .note{font-size:12px;color:var(--muted);line-height:1.6;margin-top:12px;}
+
+  /* Horizontal bars */
+  .hbar-row{display:flex;align-items:center;gap:12px;margin:10px 0;}
+  .hbar-label{width:96px;font-size:13px;color:var(--ink-soft);flex-shrink:0;text-align:right;}
+  .hbar-track{flex:1;height:20px;background:rgba(0,0,0,.03);border-radius:4px;overflow:hidden;}
+  .hbar-fill{height:100%;background:var(--ink);border-radius:0 4px 4px 0;}
+  .hbar-val{width:64px;font-size:13px;text-align:right;flex-shrink:0;}
+
+  /* Donut */
+  .donut-wrap{display:flex;align-items:center;gap:20px;flex-wrap:wrap;}
+  .donut{width:150px;height:150px;border-radius:50%;position:relative;flex-shrink:0;
+    background:conic-gradient(var(--rust) 0 87.58%, var(--amber) 87.58% 99.79%, var(--moss) 99.79% 100%);}
+  .donut::after{content:"";position:absolute;inset:30px;background:var(--card);border-radius:50%;}
+  .legend{list-style:none;flex:1;min-width:160px;}
+  .legend li{display:flex;align-items:center;gap:8px;font-size:14px;margin:10px 0;}
+  .dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+  .legend .lab{color:var(--ink-soft);} .legend .amt{margin-left:auto;}
+
+  /* Efficiency chart legend */
+  .chart-legend{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:14px;font-size:12px;color:var(--ink-soft);}
+  .chart-legend span{display:flex;align-items:center;gap:7px;}
+  .swatch{width:12px;height:12px;border-radius:3px;flex-shrink:0;}
+
+  /* Vertical bars */
+  .vchart{position:relative;height:260px;display:flex;align-items:flex-end;gap:14px;
+    padding:8px 4px 0;border-bottom:1px solid var(--line);}
+  .vbar-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;}
+  .vbar{width:100%;max-width:42px;border-radius:4px 4px 0 0;}
+  .vbar-lab{font-size:10px;color:var(--ink-soft);margin-top:8px;text-align:center;
+    transform:rotate(-18deg);transform-origin:center;white-space:nowrap;height:32px;}
+  .threshold{position:absolute;left:0;right:0;border-top:1px dashed var(--rust);}
+  .threshold span{position:absolute;right:0;top:-15px;font-size:10px;color:var(--rust);}
+
+  /* Recommendations */
+  .rec-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:6px;}
+  .rec-savings-lab{font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);text-align:right;}
+  .rec-savings-val{font-size:26px;font-weight:700;color:var(--moss);text-align:right;}
+  .rec{display:flex;align-items:center;gap:16px;border:1px solid var(--line);
+    background:var(--paper);border-radius:10px;padding:12px 16px;margin-bottom:12px;}
+  .rec p{font-size:14px;line-height:1.4;}
+  .rec .tier-from{color:var(--rust);} .rec .tier-to{color:var(--moss);}
+  .approve{margin-left:auto;flex-shrink:0;background:var(--ink);color:var(--paper);
+    border:none;border-radius:999px;font-size:12px;padding:8px 16px;cursor:pointer;font-family:inherit;transition:opacity .2s;}
+  .approve:hover{opacity:.88;}
+
+  /* Value */
+  .val-row{display:flex;align-items:center;gap:16px;padding:12px 0;border-bottom:1px solid var(--line);}
+  .val-row:last-child{border-bottom:none;}
+  .val-dept{font-weight:600;width:112px;flex-shrink:0;}
+  .val-cost{font-size:13px;color:var(--ink-soft);width:60px;}
+  .val-out{font-size:13px;color:var(--muted);margin-left:auto;text-align:right;}
+  .honest-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:4px;}
+  @media(max-width:760px){.honest-grid{grid-template-columns:1fr;}}
+  .honest-step .lead{display:flex;align-items:baseline;gap:8px;font-weight:600;font-size:14px;margin-bottom:6px;}
+  .honest-step .num{font-size:13px;}
+  .honest-step p{font-size:13px;color:var(--ink-soft);line-height:1.6;}
+  .golden{margin-top:18px;padding:14px 16px;border-radius:10px;background:var(--paper);
+    border:1px solid var(--line);display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--ink-soft);line-height:1.6;}
+
+  /* Footer planes */
+  footer{margin-top:40px;padding-top:24px;border-top:1px solid var(--line);
+    display:grid;grid-template-columns:repeat(3,1fr);gap:16px;font-size:12px;}
+  @media(max-width:760px){footer{grid-template-columns:1fr;}}
+  .plane{display:flex;gap:12px;}
+  .plane .pname{font-weight:600;font-size:13px;}
+  .plane p{color:var(--muted);line-height:1.6;margin-top:2px;}
+
+  @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+  svg{display:block;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HEADER -->
+  <header>
+    <div>
+      <div class="eyebrow">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v12M9 9h4.5a2 2 0 0 1 0 4H9"/></svg>
+        AI Governance · Prototype
+      </div>
+      <h1 class="display">Token Spend &amp;<br>ROI Oversight</h1>
+    </div>
+    <div class="sim-badge">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--amber)" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+      Simulated data — demonstrates the framework
+    </div>
+  </header>
+
+  <!-- KPIs (DATA PLANE) — hover any card for an explanation -->
+  <div class="kpis">
+    <div class="kpi has-tip" style="animation-delay:0ms">
+      <div class="kpi-top"><span class="kpi-label">Monthly spend</span>
+        <span class="kpi-icons"><svg class="i-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg></span>
+      </div>
+      <div class="kpi-val display">$2,261</div><div class="kpi-sub">deterministic, exact</div>
+      <span class="tip">Total cost of every AI request this month. Computed by plain arithmetic — tokens used × the published price — so it's exact and auditable, with no estimation or AI involved.</span>
+    </div>
+
+    <div class="kpi has-tip" style="animation-delay:60ms">
+      <div class="kpi-top"><span class="kpi-label">API calls</span>
+        <span class="kpi-icons"><svg class="i-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg></span>
+      </div>
+      <div class="kpi-val display">61,200</div><div class="kpi-sub">this month</div>
+      <span class="tip">The number of individual requests sent to AI models this month across all teams. A measure of how much the tools are used — volume, not cost.</span>
+    </div>
+
+    <div class="kpi has-tip" style="animation-delay:120ms">
+      <div class="kpi-top"><span class="kpi-label">Avg token density</span>
+        <span class="kpi-icons"><svg class="i-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg></span>
+      </div>
+      <div class="kpi-val display">4.4k</div><div class="kpi-sub">tokens / call</div>
+      <span class="tip">Average tokens (≈¾ of a word) used per request. A high number can mean bloated prompts or oversized context being sent every time — an efficiency signal, not a cost total.</span>
+    </div>
+
+    <div class="kpi has-tip warn" style="animation-delay:180ms">
+      <div class="kpi-top"><span class="kpi-label">Frontier-tier spend</span>
+        <span class="kpi-icons">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--rust)" stroke-width="2"><path d="m12 2 9 16H3z"/></svg>
+          <svg class="i-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+        </span>
+      </div>
+      <div class="kpi-val display">88%</div><div class="kpi-sub">of total cost</div>
+      <span class="tip">Share of total cost spent on the priciest "frontier" models. When this is high, premium models are likely doing work that cheaper ones could handle just as well — shown in red as a flag to investigate.</span>
+    </div>
+  </div>
+
+  <!-- TABS -->
+  <nav class="tabs">
+    <button class="tab active" data-tab="overview">Overview</button>
+    <button class="tab" data-tab="efficiency">Efficiency</button>
+    <button class="tab" data-tab="recommendations">Recommendations</button>
+    <button class="tab" data-tab="value">Value</button>
+  </nav>
+
+  <!-- OVERVIEW -->
+  <section class="panel active" id="overview">
+    <div class="grid5">
+      <div class="card col3">
+        <div class="card-title"><span class="plane-tag plane-DATA mono">DATA</span><h2 class="display">Spend by department</h2>
+          <span class="has-tip"><svg class="i-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+            <span class="tip">Total AI cost charged to each team this month, ranked highest to lowest. This answers the first question any budget owner asks — "who is driving the bill?" — and is where every cost conversation starts.</span>
+          </span>
+        </div>
+        <div class="hbar-row"><span class="hbar-label">Engineering</span><div class="hbar-track"><div class="hbar-fill" style="width:100%"></div></div><span class="hbar-val mono">$781</span></div>
+        <div class="hbar-row"><span class="hbar-label">Marketing</span><div class="hbar-track"><div class="hbar-fill" style="width:92.9%"></div></div><span class="hbar-val mono">$726</span></div>
+        <div class="hbar-row"><span class="hbar-label">Support</span><div class="hbar-track"><div class="hbar-fill" style="width:53.8%"></div></div><span class="hbar-val mono">$420</span></div>
+        <div class="hbar-row"><span class="hbar-label">Legal</span><div class="hbar-track"><div class="hbar-fill" style="width:31.8%"></div></div><span class="hbar-val mono">$248</span></div>
+        <div class="hbar-row"><span class="hbar-label">Sales</span><div class="hbar-track"><div class="hbar-fill" style="width:7%"></div></div><span class="hbar-val mono">$55</span></div>
+        <div class="hbar-row"><span class="hbar-label">Finance</span><div class="hbar-track"><div class="hbar-fill" style="width:4%"></div></div><span class="hbar-val mono">$31</span></div>
+      </div>
+
+      <div class="card col2">
+        <div class="card-title"><span class="plane-tag plane-DATA mono">DATA</span><h2 class="display">Model-tier mix</h2>
+          <span class="has-tip"><svg class="i-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+            <span class="tip">How spending splits across the three model price tiers — Frontier (premium, most capable), Mid, and Utility (cheapest). A healthy organisation runs routine work on cheaper tiers; a slice dominated by Frontier is the first place to look for savings.</span>
+          </span>
+        </div>
+        <div class="donut-wrap">
+          <div class="donut"></div>
+          <ul class="legend">
+            <li><span class="dot" style="background:var(--rust)"></span><span class="lab">Frontier</span><span class="amt mono">$2.0k</span></li>
+            <li><span class="dot" style="background:var(--amber)"></span><span class="lab">Mid</span><span class="amt mono">$276</span></li>
+            <li><span class="dot" style="background:var(--moss)"></span><span class="lab">Utility</span><span class="amt mono">$5</span></li>
+          </ul>
+        </div>
+        <p class="note">A healthy mix pushes routine work onto the cheapest capable tier. Heavy frontier reliance is the first place to look for waste.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- EFFICIENCY -->
+  <section class="panel" id="efficiency">
+    <div class="card">
+      <div class="card-title"><span class="plane-tag plane-ANALYSIS mono">ANALYSIS</span><h2 class="display">Token density by intent</h2>
+        <span class="has-tip"><svg class="i-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+          <span class="tip">"Intent" is what a request was for — coding, summarizing, classifying, and so on. "Token density" is the average tokens used per call of that type. It's an efficiency gauge: how much fuel the typical task of each kind burns.</span>
+        </span>
+      </div>
+
+      <p class="intro">Each bar is one type of task. Its height is the <strong>average tokens used per call</strong> of that type (total tokens for the intent ÷ number of calls). Taller bars burn more "fuel" per task.</p>
+
+      <div class="chart-legend">
+        <span><span class="swatch" style="background:var(--rust)"></span>Above the 5k threshold — flagged for review</span>
+        <span><span class="swatch" style="background:var(--moss)"></span>At or below 5k — within normal range</span>
+      </div>
+
+      <div class="vchart">
+        <div class="threshold" style="bottom:25%"><span>review threshold · 5k tokens/call</span></div>
+        <div class="vbar-col"><div class="vbar" style="height:100%;background:var(--rust)"></div><div class="vbar-lab">creative</div></div>
+        <div class="vbar-col"><div class="vbar" style="height:31.4%;background:var(--rust)"></div><div class="vbar-lab">data-extraction</div></div>
+        <div class="vbar-col"><div class="vbar" style="height:30%;background:var(--rust)"></div><div class="vbar-lab">coding</div></div>
+        <div class="vbar-col"><div class="vbar" style="height:23.8%;background:var(--moss)"></div><div class="vbar-lab">summarization</div></div>
+        <div class="vbar-col"><div class="vbar" style="height:22.2%;background:var(--moss)"></div><div class="vbar-lab">spell-check</div></div>
+        <div class="vbar-col"><div class="vbar" style="height:12.7%;background:var(--moss)"></div><div class="vbar-lab">classification</div></div>
+        <div class="vbar-col"><div class="vbar" style="height:12.5%;background:var(--moss)"></div><div class="vbar-lab">customer-reply</div></div>
+      </div>
+
+      <p class="note"><strong>How the levels are calculated.</strong> For each intent we add up all tokens used and divide by the number of calls, giving average tokens per call. The dashed line is a <em>review threshold</em> (here, 5,000 tokens/call) that you set. Bars above it turn red — not because high tokens are always bad, but because heavy token use on a <em>simple</em> task (spell-check, classification) usually points to bloated prompts, oversized context, or retry loops worth investigating. Creative and coding work legitimately use more, so a red bar is a prompt to look, not an automatic verdict.</p>
+    </div>
+  </section>
+
+  <!-- RECOMMENDATIONS -->
+  <section class="panel" id="recommendations">
+    <div class="card">
+      <div class="rec-head">
+        <div class="card-title" style="margin-bottom:0"><span class="plane-tag plane-DECISION mono">DECISION</span><h2 class="display">Tier-optimization nudges</h2>
+          <span class="has-tip"><svg class="i-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+            <span class="tip">A "nudge" is a flagged opportunity: a team is using a pricier model tier than its task actually needs. Each row names the task, its current tier, the cheaper tier that would do the job, and the monthly saving. The logic is plain rule-based code — no AI — and nothing changes until a human clicks Approve.</span>
+          </span>
+        </div>
+        <div><div class="rec-savings-lab">Identified savings / mo</div><div class="rec-savings-val display">$824</div></div>
+      </div>
+      <p class="intro">Each nudge flags a task running on a more expensive model tier than it needs, and the monthly saving from switching to the cheapest capable tier.</p>
+
+      <div class="rec">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--moss)" stroke-width="2" style="flex-shrink:0"><path d="M22 17l-8.5-8.5-5 5L2 7"/><path d="M16 17h6v-6"/></svg>
+        <p><b>Support</b> runs <b>classification</b> on the <span class="tier-from">Frontier</span> tier. Moving to <span class="tier-to">Utility</span> would save <b class="mono">$317</b>/mo.</p>
+        <button class="approve">Approve</button>
+      </div>
+      <div class="rec">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--moss)" stroke-width="2" style="flex-shrink:0"><path d="M22 17l-8.5-8.5-5 5L2 7"/><path d="M16 17h6v-6"/></svg>
+        <p><b>Marketing</b> runs <b>spell-check</b> on the <span class="tier-from">Frontier</span> tier. Moving to <span class="tier-to">Utility</span> would save <b class="mono">$244</b>/mo.</p>
+        <button class="approve">Approve</button>
+      </div>
+      <div class="rec">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--moss)" stroke-width="2" style="flex-shrink:0"><path d="M22 17l-8.5-8.5-5 5L2 7"/><path d="M16 17h6v-6"/></svg>
+        <p><b>Legal</b> runs <b>data-extraction</b> on the <span class="tier-from">Frontier</span> tier. Moving to <span class="tier-to">Mid</span> would save <b class="mono">$170</b>/mo.</p>
+        <button class="approve">Approve</button>
+      </div>
+      <div class="rec">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--moss)" stroke-width="2" style="flex-shrink:0"><path d="M22 17l-8.5-8.5-5 5L2 7"/><path d="M16 17h6v-6"/></svg>
+        <p><b>Engineering</b> runs <b>summarization</b> on the <span class="tier-from">Frontier</span> tier. Moving to <span class="tier-to">Mid</span> would save <b class="mono">$81</b>/mo.</p>
+        <button class="approve">Approve</button>
+      </div>
+      <div class="rec">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--moss)" stroke-width="2" style="flex-shrink:0"><path d="M22 17l-8.5-8.5-5 5L2 7"/><path d="M16 17h6v-6"/></svg>
+        <p><b>Sales</b> runs <b>spell-check</b> on the <span class="tier-from">Mid</span> tier. Moving to <span class="tier-to">Utility</span> would save <b class="mono">$12</b>/mo.</p>
+        <button class="approve">Approve</button>
+      </div>
+      <p class="note">Detection is pure deterministic code — it compares each intent's actual tier against the minimum tier it needs. Nothing here calls an LLM. A human approves before any change is made.</p>
+    </div>
+  </section>
+
+  <!-- VALUE -->
+  <section class="panel" id="value">
+    <div class="card">
+      <div class="card-title"><span class="plane-tag plane-ANALYSIS mono">ANALYSIS</span><h2 class="display">Output signals by department</h2>
+        <span class="has-tip"><svg class="i-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+          <span class="tip">"Output signals" are countable units of work the AI helped each team produce — tickets it resolved, documents it drafted, code changes it assisted with. They sit next to each team's spend so you can eyeball cost against output. Important: this is activity, not yet proven dollar value — see the panel below.</span>
+        </span>
+      </div>
+      <p class="intro">Countable work the AI helped each team produce this month, shown beside that team's spend so cost and output sit side by side.</p>
+
+      <div class="val-row"><span class="val-dept">Engineering</span><span class="val-cost mono">$781</span><span class="val-out"><span class="mono" style="color:var(--ink)">510</span> PRs assisted</span></div>
+      <div class="val-row"><span class="val-dept">Marketing</span><span class="val-cost mono">$726</span><span class="val-out"><span class="mono" style="color:var(--ink)">940</span> assets drafted</span></div>
+      <div class="val-row"><span class="val-dept">Support</span><span class="val-cost mono">$420</span><span class="val-out"><span class="mono" style="color:var(--ink)">6,800</span> tickets deflected</span></div>
+      <div class="val-row"><span class="val-dept">Legal</span><span class="val-cost mono">$248</span><span class="val-out"><span class="mono" style="color:var(--ink)">280</span> docs reviewed</span></div>
+      <div class="val-row"><span class="val-dept">Sales</span><span class="val-cost mono">$55</span><span class="val-out"><span class="mono" style="color:var(--ink)">4,200</span> replies drafted</span></div>
+      <div class="val-row"><span class="val-dept">Finance</span><span class="val-cost mono">$31</span><span class="val-out"><span class="mono" style="color:var(--ink)">7,300</span> records extracted</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="plane-tag plane-DECISION mono">DECISION</span><h2 class="display">Reading these numbers honestly</h2></div>
+      <p class="intro">The figures above tell you what the AI <em>produced</em>. Turning that into "money saved" takes care, because cost can be measured exactly while value can only be estimated. Here is how to think about it in three steps.</p>
+
+      <div class="honest-grid">
+        <div class="honest-step">
+          <div class="lead"><span class="num mono" style="color:var(--moss)">1</span> What we can trust: countable activity</div>
+          <p>Everything in the table is something we can directly count — tickets the AI closed, documents it drafted, code it helped ship. These are recorded automatically, in real time, and they are reliable. They prove the tools are being used and are producing output.</p>
+        </div>
+        <div class="honest-step">
+          <div class="lead"><span class="num mono" style="color:var(--amber)">2</span> Where the guesswork starts: turning activity into dollars</div>
+          <p>It is tempting to multiply — "6,800 tickets × $5 of staff time each = $34,000 saved." But that hides two assumptions: that each item truly replaced human work (sometimes the output is ignored or redone), and that your dollar-per-item figure is right. The estimate can be useful, but always label it an estimate, never a measured fact.</p>
+        </div>
+        <div class="honest-step">
+          <div class="lead"><span class="num mono" style="color:var(--rust)">3</span> The real number: a deliberate study, run periodically</div>
+          <p>To actually prove return, you compare like-for-like: a <em>holdout</em> (one group uses the tool, a similar group does not, and you measure the gap) or a <em>time-and-motion study</em> (timing the same task done with and without AI). These take effort, so you run them once or twice a year — not live. This is the figure that belongs in a board deck.</p>
+        </div>
+      </div>
+
+      <div class="golden">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--amber)" stroke-width="2" style="flex-shrink:0;margin-top:2px"><path d="m12 2 9 16H3z"/><path d="M12 9v4M12 17h.01"/></svg>
+        <span><strong>The golden rule:</strong> cost is exact and measured every day; value is estimated and confirmed periodically. Keeping those two ideas separate is what makes the whole system credible to a finance audience — and stops you from claiming savings you cannot defend.</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER: PLANES -->
+  <footer>
+    <div class="plane">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink-soft)" stroke-width="2" style="flex-shrink:0;margin-top:2px"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>
+      <div><div class="pname">Data plane</div><p>Deterministic cost accounting. Plain arithmetic, exact, auditable — no LLM in the path.</p></div>
+    </div>
+    <div class="plane">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink-soft)" stroke-width="2" style="flex-shrink:0;margin-top:2px"><path d="M12 2a4 4 0 0 0-4 4 4 4 0 0 0-2 7 4 4 0 0 0 4 7 4 4 0 0 0 4 0 4 4 0 0 0 4 0 4 4 0 0 0 4-7 4 4 0 0 0-2-7 4 4 0 0 0-4-4 4 4 0 0 0-4 0z"/></svg>
+      <div><div class="pname">Analysis plane</div><p>Efficiency &amp; quality signals computed on the event stream, sampled and out-of-path.</p></div>
+    </div>
+    <div class="plane">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink-soft)" stroke-width="2" style="flex-shrink:0;margin-top:2px"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></svg>
+      <div><div class="pname">Decision plane</div><p>Recommendations a human approves. Detection here is deterministic — no model needed.</p></div>
+    </div>
+  </footer>
+
+</div>
+
+<script>
+  // Only interactivity: tab switching. No build step, no dependencies.
+  document.querySelectorAll('.tab').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      document.querySelectorAll('.tab').forEach(function(b){ b.classList.remove('active'); });
+      document.querySelectorAll('.panel').forEach(function(p){ p.classList.remove('active'); });
+      btn.classList.add('active');
+      document.getElementById(btn.dataset.tab).classList.add('active');
+    });
+  });
+</script>
+</body>
+</html>
